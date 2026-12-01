@@ -17,14 +17,23 @@ export class PlayerFeesDialogComponent {
   readonly close=output<void>();
   readonly dialog=viewChild<ElementRef<HTMLDialogElement>>('dialog');
   readonly year=signal(saoPauloToday().slice(0,4));
-  readonly years=computed(()=>[...new Set([saoPauloToday().slice(0,4),...this.months().filter(m=>m.charges.some(c=>c.playerId===this.player().id)).map(m=>m.month.slice(0,4))])].sort().reverse());
+  readonly years=computed(()=>[...new Set([saoPauloToday().slice(0,4),...this.months().filter(m=>this.findCharge(m) !== undefined).map(m=>m.month.slice(0,4))])].sort().reverse());
   readonly rows=computed(()=>['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'].map((name,index)=>{
     const month=`${this.year()}-${String(index+1).padStart(2,'0')}`;
-    const ledger=this.months().find(m=>m.month===month);const charge=ledger?.charges.find(c=>c.playerId===this.player().id);
+    const ledger=this.months().find(m=>m.month===month);const charge=ledger ? this.findCharge(ledger) : undefined;
     return {month,name,charge,opened:!!ledger,amount:ledger?.amount||10,paid:!!charge&&isMonthlyFeePaid(charge)};
   }));
   readonly paidCount=computed(()=>this.rows().filter(r=>r.paid).length);
   readonly received=computed(()=>this.rows().reduce((sum,row)=>sum+(row.paid?row.amount:0),0));
+  private findCharge(month: MonthlyFeeMonth) {
+    const current = month.charges.find(charge => charge.playerId === this.player().id);
+    if (current) return current;
+    const normalize = (name: string) => name.normalize('NFD').replace(/\p{Diacritic}/gu, '')
+      .trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR');
+    const matches = month.charges.filter(charge => normalize(charge.playerName) === normalize(this.player().name));
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+
   money(value:number):string {return value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
   constructor(){effect(onCleanup=>{
     const dialog=this.dialog()?.nativeElement;if(!dialog)return;
