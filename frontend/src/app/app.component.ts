@@ -3,7 +3,7 @@ import { ManualRentalDialogComponent, ManualRentalInput } from './manual-rental-
 import { ResetPasswordDialogComponent } from './reset-password-dialog.component';
 import { MobileInfiniteScrollDirective } from './mobile-infinite-scroll.directive';
 import { preparePhoto } from './photo';
-import { saoPauloToday, formatCalendarDate, formatRentalDate, formatSaoPauloDateTime } from './dates';
+import { saoPauloToday, formatCalendarDate, formatRentalDate, formatSaoPauloDateTime, rentalYear } from './dates';
 import { DrawShareDialogComponent } from './draw-share-dialog.component';
 import { PlayerSuspensionDialogComponent, SuspensionChange } from './player-suspension-dialog.component';
 import { PlayerFeesDialogComponent } from './player-fees-dialog.component';
@@ -20,7 +20,7 @@ import { firstValueFrom, from, timeout } from 'rxjs';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { PAGE_PATHS, pageFromUrl } from './navigation';
 import { ApiService } from './api.service';
-import { Activity, emptyState, Invitation, isGoalkeeper, isPlayerSuspended, remainingSuspensionRentals, Player, Organizer, Page, PeladaState, PLAYER_POSITIONS, ranking, Rental, Session, Snapshot, User } from './models';
+import { Activity, emptyState, IMPORTED_HISTORY_YEAR, Invitation, isGoalkeeper, isPlayerSuspended, remainingSuspensionRentals, Player, Organizer, Page, PeladaState, PLAYER_POSITIONS, ranking, Rental, Session, Snapshot, User } from './models';
 import { RankingComponent } from './ranking.component';
 import { StarRatingComponent } from './star-rating.component';
 
@@ -66,9 +66,18 @@ export class AppComponent {
     return this.playersByName().filter(player => !!player.isInactive === this.showInactivePlayers() && normalize(player.name).includes(term));
   });
   readonly goalkeepers = computed(() => this.sortedPlayers().filter(isGoalkeeper));
-  readonly standings = computed(() => ranking(this.activePlayers(), this.state().rentals));
+  readonly currentYear = signal(Number(saoPauloToday().slice(0, 4)));
+  readonly selectedRankingYear = signal<number | null>(null);
+  readonly selectedHistoryYear = signal<number | null>(null);
+  readonly rankingYear = computed(() => this.selectedRankingYear() ?? this.currentYear());
+  readonly historyYear = computed(() => this.selectedHistoryYear() ?? this.currentYear());
+  readonly rentalYears = computed(() => [...new Set([
+    this.currentYear(), IMPORTED_HISTORY_YEAR, ...this.state().rentals.map(rentalYear)
+  ])].sort((a, b) => b - a));
+  readonly standings = computed(() => ranking(this.activePlayers(), this.state().rentals, this.currentYear()));
+  readonly seasonStandings = computed(() => ranking(this.activePlayers(), this.state().rentals, this.rankingYear()));
   readonly minimumPresences = 10;
-  readonly bestPlayer = computed(() => playerStatistics(this.standings(), this.state().rentals)
+  readonly bestPlayer = computed(() => playerStatistics(this.standings(), this.state().rentals, this.currentYear())
     .filter(player => player.presences >= this.minimumPresences && player.wins > 0)
     .sort((a, b) => b.wins / b.presences - a.wins / a.presences || b.presences - a.presences)[0]);
   readonly percentage = new Intl.NumberFormat('pt-BR', {style: 'percent', maximumFractionDigits: 1});
@@ -78,7 +87,8 @@ export class AppComponent {
   readonly currentTeams = computed(() => this.currentRental()?.teams || []);
   readonly finalizedRentals = computed(() => this.state().rentals.filter(r => !!r.finishedAt && !r.cancelledAt));
   readonly recentRentals = computed(() => [...this.state().rentals].sort((a,b)=>(b.playedOn || b.finishedAt || b.createdAt).localeCompare(a.playedOn || a.finishedAt || a.createdAt)));
-  readonly latestRental = computed(() => this.recentRentals().find(r => !!r.finishedAt && !r.cancelledAt) || null);
+  readonly historyRentals = computed(() => this.recentRentals().filter(rental => rentalYear(rental) === this.historyYear()));
+  readonly latestRental = computed(() => this.historyRentals().find(r => !!r.finishedAt && !r.cancelledAt) || null);
   readonly preparingPhoto = signal(false);
   readonly photoError = signal('');
   private photoSelection = 0;
@@ -161,7 +171,11 @@ export class AppComponent {
     try { const old = JSON.parse(localStorage.getItem('resenha-v1') || 'null') as PeladaState | null;
       if (old && Array.isArray(old.players) && Array.isArray(old.matches) && (old.players.length || old.matches.length)) this.legacy.set(old);
     } catch { /* Old local data is optional. */ }
-    const poll = setInterval(() => { if (!document.hidden) void this.refresh(); }, 5000);
+    const poll = setInterval(() => {
+      if (document.hidden) return;
+      this.currentYear.set(Number(saoPauloToday().slice(0, 4)));
+      void this.refresh();
+    }, 5000);
     const online = () => { void this.refresh(true); };
     const offline = () => this.connected.set(false);
     const visibility = () => { if (!document.hidden) void this.refresh(); };

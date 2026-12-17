@@ -1,4 +1,5 @@
-import { RankingRow, Rental } from './models';
+import { rentalYear } from './dates';
+import { IMPORTED_HISTORY_YEAR, RankingRow, Rental } from './models';
 
 function normalizeName(name: string): string {
   return name.normalize('NFD').replace(/\p{Diacritic}|\p{Cf}/gu, '').trim().toLocaleLowerCase('pt-BR')
@@ -56,8 +57,9 @@ const additionalPresences = new Map([
   ['73478299-84a4-4f3e-bee6-b6cad5c5b6bb', 1] // Thiago Felix
 ]);
 
-export function playerStatistics(players: RankingRow[], rentals: Rental[]) {
-    const finished = rentals.filter(rental => rental.finishedAt && !rental.cancelledAt);
+export function playerStatistics(players: RankingRow[], rentals: Rental[], year?: number) {
+    const finished = rentals.filter(rental => rental.finishedAt && !rental.cancelledAt &&
+      (year === undefined || rentalYear(rental) === year));
     const historical = finished.filter(rental => rental.isHistorical).map(rental =>
       new Set((rental.participantsText ?? '').split(/\r?\n/).map(line =>
         historicalName(line.replace(/^(?:[\s\u2060]*\d+[.\-º):]?\s*)+/, '')))));
@@ -67,6 +69,7 @@ export function playerStatistics(players: RankingRow[], rentals: Rental[]) {
     const oldPresences = historical.filter(names => names.has(name)).length;
     const appearances = recorded.filter(rental => rental.winningGoalkeeperId === player.id ||
       rental.teams.some(team => team.players.includes(player.id)));
-    return {name: player.name, presences: oldPresences + appearances.length + (additionalPresences.get(player.id) ?? 0), wins: player.titles};
+    const adjustment = year === undefined || year === IMPORTED_HISTORY_YEAR ? (additionalPresences.get(player.id) ?? 0) : 0;
+    return {name: player.name, presences: oldPresences + appearances.length + adjustment, wins: player.titles};
     });
 }

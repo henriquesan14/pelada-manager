@@ -36,6 +36,7 @@ import { playerStatistics } from './player-statistics';
 export class RankingComponent {
   readonly rows = input.required<RankingRow[]>();
   readonly rentals = input<Rental[]>();
+  readonly year = input<number>();
   readonly selectedPlayerId = signal<string | null>(null);
 
   private readonly statsDialog = viewChild<ElementRef<HTMLDialogElement>>('statsDialog');
@@ -58,7 +59,7 @@ export class RankingComponent {
   readonly stats = computed(() => {
     const player = this.rows().find(row => row.id === this.selectedPlayerId());
     if (!player) return null;
-    return playerStatistics([player], this.rentals() ?? [])[0];
+    return playerStatistics([player], this.rentals() ?? [], this.year())[0];
   });
   private readonly stars = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 

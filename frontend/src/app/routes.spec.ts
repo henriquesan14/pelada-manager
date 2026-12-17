@@ -68,18 +68,38 @@ describe('rotas da pelada',()=>{
   it('abre histórico e ranking sem login usando somente a API pública',async()=>{
     const api={session:vi.fn().mockResolvedValue({user:null,needsSetup:false,setupEnabled:true}),
       publicState:vi.fn().mockResolvedValue({revision:1,state:{...emptyState(),monthlyFees:[{month:`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`,amount:10,charges:[{playerId:'p',playerName:'Ana',importedPaid:true}]}],expenses:[{id:'e',date:'2026-10-31',amount:5,description:'Bola'}],players:[{id:'p',name:'Ana',level:0,initialRentals:20}],
-        rentals:[{id:'r',name:'Pelada pública',createdAt:'2026-10-30T12:00:00Z',finishedAt:'2026-10-30T14:00:00Z',teams:[],isHistorical:true,participantsText:'Ana e convidados'}]}}),
+        rentals:[
+          {id:'r',name:'Pelada pública',createdAt:'2026-10-30T12:00:00Z',finishedAt:'2026-10-30T14:00:00Z',teams:[],isHistorical:true,participantsText:'Ana e convidados'},
+          {id:'next',name:'Primeira pelada do ano',createdAt:'2027-01-02T12:00:00Z',finishedAt:'2027-01-02T14:00:00Z',teams:[]}
+        ]}}),
       state:vi.fn(),action:vi.fn()};
     TestBed.configureTestingModule({providers:[provideRouter(routes),{provide:RouteReuseStrategy,useClass:PeladaRouteReuseStrategy},{provide:ApiService,useValue:api},{provide:SwUpdate,useValue:{versionUpdates:NEVER}}]});
     const harness=await RouterTestingHarness.create('/alugueis');await harness.fixture.whenStable();harness.detectChanges();
+    const app = harness.routeDebugElement!.componentInstance as AppComponent;
+    app.currentYear.set(2026);
+    harness.detectChanges();
     expect(harness.routeNativeElement?.textContent).toContain('Pelada pública');
+    expect(harness.routeNativeElement?.textContent).not.toContain('Primeira pelada do ano');
+    const selectYear = async (year: number) => {
+      const select = harness.routeNativeElement!.querySelector('select')!;
+      select.value = Array.from(select.options).find(option => option.text === String(year))!.value;
+      select.dispatchEvent(new Event('change'));
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+    await selectYear(2027);
+    expect(harness.routeNativeElement?.querySelector('.pinned-rental')?.textContent).toContain('Primeira pelada do ano');
+    expect(harness.routeNativeElement?.textContent).not.toContain('Pelada pública');
     expect(harness.routeNativeElement?.textContent).toContain('somente leitura');
     expect(harness.routeNativeElement?.textContent).not.toContain('Sortear e cadastrar pelada');
     expect(harness.routeNativeElement?.querySelector('nav')?.textContent).not.toContain('Jogadores');
     expect(harness.routeNativeElement?.querySelector('input[type="password"]')).toBeNull();
     await harness.navigateByUrl('/ranking',AppComponent);await harness.fixture.whenStable();harness.detectChanges();
     expect(harness.routeNativeElement?.textContent).toContain('Ana');
-    expect(harness.routeNativeElement?.textContent).toContain('20');
+    expect(harness.routeNativeElement?.querySelector('.points')?.textContent).toBe('20');
+    await selectYear(2027);
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Ranking de 2027');
+    expect(harness.routeNativeElement?.querySelector('.points')?.textContent).toBe('0');
     expect(api.state).not.toHaveBeenCalled();expect(api.action).not.toHaveBeenCalled();
     await harness.navigateByUrl('/regras',AppComponent);await harness.fixture.whenStable();harness.detectChanges();
     expect(harness.routeNativeElement?.querySelectorAll('.group-rule').length).toBe(7);

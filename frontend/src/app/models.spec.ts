@@ -35,6 +35,18 @@ describe('ranking geral por títulos de aluguel',()=>{
     expect(ranking([initial],[imported,finished])[0].titles).toBe(21);
     expect(ranking([initial],[imported])[0].rentals).toBe(0);
   });
+  it('mantém o saldo importado em 2026 e atribui novas conquistas ao ano da pelada', () => {
+    const ana = { ...players[0], initialRentals: 20 };
+    const newYear = { ...finished, id: 'new-year', playedOn: '2027-01-01' };
+    const recordedAtMidnightUtc = {
+      ...finished, id: 'new-year-eve', createdAt: '2027-01-01T01:00:00Z',
+      finishedAt: '2027-01-01T04:00:00Z'
+    };
+    const rentals = [newYear, recordedAtMidnightUtc];
+    expect(ranking([ana], rentals, 2026)[0].titles).toBe(21);
+    expect(ranking([ana], rentals, 2027)[0].titles).toBe(1);
+    expect(ranking([ana], rentals, 2028)[0].titles).toBe(0);
+  });
   it('zera apenas as conquistas anteriores ao reset do jogador', () => {
     const ana = {...players[0], initialRentals: 8, rentalsResetAt: '2026-11-01T12:00:00Z'};
     const before = {...finished, winningGoalkeeperId: 'p2'};

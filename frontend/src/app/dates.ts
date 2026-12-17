@@ -8,6 +8,12 @@ export function saoPauloToday(now=new Date()):string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 export function formatCalendarDate(value:string):string {return value.split('-').reverse().join('/');}
+export function rentalCalendarDate(rental:{playedOn?:string|null;createdAt:string}):string {
+  return rental.playedOn || saoPauloToday(new Date(rental.createdAt));
+}
+export function rentalYear(rental:{playedOn?:string|null;createdAt:string}):number {
+  return Number(rentalCalendarDate(rental).slice(0, 4));
+}
 export function formatRentalDate(rental:{playedOn?:string|null;createdAt:string}):string {
   return rental.playedOn ? formatCalendarDate(rental.playedOn) : dateFormatter.format(new Date(rental.createdAt));
 }

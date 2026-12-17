@@ -64,6 +64,11 @@
         }
         @case('partidas') {
           <div class="page-heading"><div><div class="eyebrow">AS RESENHAS QUE FICARAM NA HISTÓRIA</div><h1>Histórico de aluguéis</h1><p>Relembre cada pelada. Clique em visualizar para conferir a foto, os times e os jogadores.</p></div>@if(user()) {<button type="button" class="primary" [disabled]="busy()" (click)="openManualRental()">Incluir aluguel manualmente</button>}</div>
+          <label>Ano do histórico
+            <select [ngModel]="historyYear()" (ngModelChange)="selectedHistoryYear.set($event)">
+              @for(year of rentalYears(); track year) {<option [ngValue]="year">{{year}}</option>}
+            </select>
+          </label>
           @if(latestRental(); as latest) {
             <section class="card pinned-rental" aria-label="Último aluguel"><div class="section-heading"><div><span class="badge">Último aluguel</span><h2>{{latest.name}}</h2><p>{{formatRentalDate(latest)}}</p>@if(latest.location) {<p>Local: {{latest.location}}</p>}</div><button class="primary" [disabled]="busy()" (click)="selectRental(latest.id)">Visualizar</button></div>
               @if(latest.photoId) {<img class="rental-photo" [src]="'/api/rentals/' + latest.id + '/photo?v=' + snapshot().revision" [alt]="'Foto de ' + latest.name">} @else {<p>Este aluguel ainda não tem foto.</p>}
@@ -97,11 +102,20 @@
           }
           </ng-template>
           @if(selectedRentalId()) {<dialog #rentalDialog class="rental-dialog" aria-labelledby="rental-detail-title" (cancel)="busy() ? $event.preventDefault() : closeRental()" (close)="closeRental()"><div class="rental-dialog-toolbar"><span>Visualizar aluguel</span><button type="button" class="text-button" [disabled]="busy()" (click)="closeRental()" autofocus>Fechar ✕</button></div><ng-container [ngTemplateOutlet]="rentalDetails" /></dialog>}
-          <section class="card history-card" aria-label="Histórico de aluguéis"><h2>Todos os aluguéis</h2><div class="rental-history">
-            @for(item of recentRentals(); track item.id) {<article class="rental-history-row"><div><h3>{{item.name}}</h3><p>{{formatRentalDate(item)}}</p></div><button class="text-button" [disabled]="busy()" (click)="selectRental(item.id)" [attr.aria-label]="'Visualizar ' + item.name">Visualizar →</button></article>} @empty {<div class="empty"><h3>Nenhum aluguel cadastrado</h3><p>Sorteie os times e cadastre a primeira pelada.</p></div>}
+          <section class="card history-card" aria-label="Histórico de aluguéis"><h2>Aluguéis de {{historyYear()}}</h2><div class="rental-history">
+            @for(item of historyRentals(); track item.id) {<article class="rental-history-row"><div><h3>{{item.name}}</h3><p>{{formatRentalDate(item)}}</p></div><button class="text-button" [disabled]="busy()" (click)="selectRental(item.id)" [attr.aria-label]="'Visualizar ' + item.name">Visualizar →</button></article>} @empty {<div class="empty"><h3>Nenhum aluguel cadastrado em {{historyYear()}}</h3></div>}
           </div></section>
         }
-        @case('ranking') {<div class="page-heading"><div><div class="eyebrow">CAMPEÕES DO ALUGUEL</div><h1>Ranking geral dos jogadores</h1><p>Cada jogador do time vencedor conquista 1 aluguel. O ranking é ordenado pela quantidade de aluguéis conquistados.</p></div></div><section class="card"><app-ranking [rows]="standings()" [rentals]="state().rentals" /></section>}
+        @case('ranking') {
+          <div class="page-heading"><div><div class="eyebrow">CAMPEÕES DO ALUGUEL</div><h1>Ranking de {{rankingYear()}}</h1><p>Cada jogador do time vencedor conquista 1 aluguel.</p></div>
+            <label>Ano do ranking
+              <select [ngModel]="rankingYear()" (ngModelChange)="selectedRankingYear.set($event)">
+                @for(year of rentalYears(); track year) {<option [ngValue]="year">{{year}}</option>}
+              </select>
+            </label>
+          </div>
+          <section class="card"><app-ranking [rows]="seasonStandings()" [rentals]="state().rentals" [year]="rankingYear()" /></section>
+        }
         @case('mensalidades') {<app-monthly-fees [players]="activePlayers()" [readOnly]="!user()" [months]="state().monthlyFees || []" [busy]="busy()" (openMonth)="openMonthlyFees($event)" (payment)="setMonthlyFeePayment($event)" (exemption)="setMonthlyFeeExemption($event)" />}
         @case('financeiro') {<app-cash-flow [incomes]="state().incomes || []" (addIncome)="addIncome($event,cashFlow)" [readOnly]="!user()" #cashFlow [busy]="busy()" (addExpense)="addExpense($event,cashFlow)" [months]="state().monthlyFees || []" [expenses]="state().expenses || []" />}
         @case('regras') {<app-group-rules />}

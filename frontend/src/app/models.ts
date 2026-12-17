@@ -1,4 +1,5 @@
-import { saoPauloToday } from './dates';
+import { rentalYear, saoPauloToday } from './dates';
+export const IMPORTED_HISTORY_YEAR = 2026;
 export interface User { id: string; name: string; nick: string; role: 'owner' | 'organizer'; }
 export interface PlayerSuspension {startedAt:string;until?:string|null;rentalCount?:number|null;}
 export interface Player { isInactive?: boolean; rentalsResetAt?: string | null; suspension?:PlayerSuspension|null; id: string; name: string; level: number; position?: string | null; initialRentals?: number; }
@@ -24,12 +25,14 @@ export interface RankingRow extends Player { rentals: number; titles: number; po
 export type Page = 'inicio' | 'jogadores' | 'sorteio' | 'partidas' | 'ranking' | 'organizadores' | 'regras' | 'mensalidades' | 'financeiro';
 export const emptyState = (): PeladaState => ({ players: [], teams: [], matches: [], rentals: [] });
 
-export function ranking(players: Player[], rentals: Rental[]): RankingRow[] {
+export function ranking(players: Player[], rentals: Rental[], year?: number): RankingRow[] {
+  const seasonRentals = year === undefined ? rentals : rentals.filter(rental => rentalYear(rental) === year);
   return players.map(player => {
     const resetAt = player.rentalsResetAt ? Date.parse(player.rentalsResetAt) : null;
-    const initialRentals = resetAt === null ? (player.initialRentals ?? 0) : 0;
+    const initialRentals = resetAt === null && (year === undefined || year === IMPORTED_HISTORY_YEAR)
+      ? (player.initialRentals ?? 0) : 0;
     const row: RankingRow = { ...player, rentals: 0, titles: initialRentals, points: initialRentals };
-    for (const rental of rentals) {
+    for (const rental of seasonRentals) {
       if (rental.isHistorical || rental.cancelledAt || !rental.finishedAt || !(rental.teams.some(team => team.players.includes(player.id)) || (rental.winnerTeamId && rental.winningGoalkeeperId === player.id))) continue;
       row.rentals++;
       if ((resetAt === null || Date.parse(rental.createdAt) >= resetAt) && rental.winnerTeamId && (rental.winningGoalkeeperId === player.id || rental.teams.some(team => team.id === rental.winnerTeamId && team.players.includes(player.id)))) {
